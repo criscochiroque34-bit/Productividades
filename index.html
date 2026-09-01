@@ -17,6 +17,10 @@
     --primary:#7C5CFC; --primary-dim:#221A42;
     --positive:#2DD4BF; --positive-dim:#0F2E2C;
     --warn:#FB7185; --warn-dim:#3A1620;
+    --amber:#F0A83C; --amber-dim:#3A2A0F;
+    --gold:#E8C468; --gold-dim:#332B12;
+    --blue:#5B9FFF; --blue-dim:#132340;
+    --amber:#F2B84B; --amber-dim:#3D2E10;
     --font-display:'Manrope',sans-serif; --font-mono:'IBM Plex Mono',monospace; --font-body:'Manrope',sans-serif;
   }
   * { box-sizing:border-box; margin:0; padding:0; }
@@ -121,6 +125,11 @@
   .kpi-label{ font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.07em; margin-bottom:8px; font-family:var(--font-mono); }
   .kpi-value{ font-family:var(--font-display); font-size:27px; font-weight:800; color:var(--text-primary); font-variant-numeric:tabular-nums; }
   .kpi-value.accent{ color:var(--positive); }
+  .kpi-value.accent-blue{ color:var(--blue); }
+  .kpi-value.accent-amber{ color:var(--amber); }
+  .dinamico-caveat{ background:var(--blue-dim); border:1px solid var(--blue); border-radius:8px; padding:10px 14px; font-size:11.5px; color:#B9D4FF; margin-bottom:20px; }
+  .fila-piso{ color:var(--amber); }
+  .fila-real{ color:var(--positive); }
   .kpi-sub{ font-size:11px; color:var(--text-secondary); margin-top:4px; }
 
   .card{ background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:22px 22px 14px; margin-bottom:24px; }
@@ -172,6 +181,10 @@
   .session-panel tbody td{ padding:6px 10px; font-size:11.5px; }
   .frag-badge{ font-size:10px; font-family:var(--font-mono); padding:2px 7px; border-radius:10px; background:var(--warn-dim); color:var(--warn); margin-left:8px; }
   .susp-badge{ font-size:10px; font-family:var(--font-mono); padding:2px 7px; border-radius:10px; background:#4A2A00; color:#FFB347; margin-left:6px; cursor:help; }
+  .estado-badge{ font-size:10px; font-family:var(--font-mono); padding:2px 8px; border-radius:10px; display:inline-block; }
+  .estado-badge.normal{ background:var(--positive-dim); color:var(--positive); }
+  .estado-badge.break{ background:var(--warn-dim); color:var(--warn); }
+  .estado-badge.ultimo{ background:var(--gold-dim); color:var(--gold); }
   .placa-tag{ font-size:10px; font-family:var(--font-mono); color:var(--text-muted); background:var(--surface-raised); padding:1px 6px; border-radius:4px; margin-right:3px; }
 
   .dropzone{
@@ -305,6 +318,7 @@
     <button class="tab" data-tab="dim" id="tabDimBtn">Por dimensión / hora</button>
     <button class="tab" data-tab="flota" id="tabFlotaBtn" style="display:none">Por Flota</button>
     <button class="tab" data-tab="placa" id="tabPlacaBtn" style="display:none">Por Placa</button>
+    <button class="tab" data-tab="dinamico" id="tabDinamicoBtn" style="display:none">Dinámico</button>
   </div>
 
   <div id="view-personas">
@@ -375,6 +389,14 @@
     </div>
     <div class="kpis" id="placaKpisWrap"></div>
     <div class="flota-list" id="placaListWrap"></div>
+  </div>
+
+  <div id="view-dinamico" style="display:none">
+    <div class="dinamico-caveat">
+      💡 Cálculo distinto al resto: el hueco DESPUÉS de cada pistoleo de Dinámico se le atribuye a ese mismo pistoleo — sin importar qué se escanee después. Así no se le regala ni se le quita tiempo que en realidad fue de otra flota intercalada. El último pistoleo del período (o uno seguido de un hueco largo) cae a un piso mínimo de 1 min — no hay forma de medir un hueco que no se puede observar.
+    </div>
+    <div class="kpis" id="dinamicoKpisWrap"></div>
+    <div class="flota-list" id="dinamicoListWrap"></div>
   </div>
 
   <div class="footnote" id="footnote"></div>
@@ -716,9 +738,9 @@ async function init(){
   renderDropzones();
   await loadConfig();
   await loadFechas();
-  document.getElementById('turnoFilter').addEventListener('change', ()=>{ renderPersonasTable(); renderKPIs(); if(currentProceso==='recepcion') renderPlaca(); });
-  document.getElementById('personalFilter').addEventListener('change', ()=>{ renderPersonasTable(); renderKPIs(); if(currentProceso==='recepcion') renderPlaca(); });
-  document.getElementById('tipoRecepcionFilter').addEventListener('change', async ()=>{ await loadPersonas(); renderPersonasTable(); renderKPIs(); if(currentProceso==='recepcion') await loadPlaca(); });
+  document.getElementById('turnoFilter').addEventListener('change', ()=>{ renderPersonasTable(); renderKPIs(); if(currentProceso==='recepcion'){ renderPlaca(); renderDinamico(); } });
+  document.getElementById('personalFilter').addEventListener('change', ()=>{ renderPersonasTable(); renderKPIs(); if(currentProceso==='recepcion'){ renderPlaca(); renderDinamico(); } });
+  document.getElementById('tipoRecepcionFilter').addEventListener('change', async ()=>{ await loadPersonas(); renderPersonasTable(); renderKPIs(); if(currentProceso==='recepcion'){ await loadPlaca(); await loadDinamico(); } });
   document.getElementById('fechaSelector').addEventListener('change', async (e)=>{ currentFecha = e.target.value; await loadProceso(); });
   document.querySelectorAll('#modoFechaToggle .modo-btn').forEach(btn=>{
     btn.addEventListener('click', ()=> switchModoFecha(btn.dataset.modo));
@@ -756,7 +778,7 @@ async function init(){
     });
   });
   document.getElementById('filtrosLimpiarLink').addEventListener('click', limpiarFiltros);
-  document.getElementById('anomaliaFilter').addEventListener('change', ()=>{ renderPersonasTable(); renderKPIs(); if(currentProceso==='recepcion') renderPlaca(); });
+  document.getElementById('anomaliaFilter').addEventListener('change', ()=>{ renderPersonasTable(); renderKPIs(); if(currentProceso==='recepcion'){ renderPlaca(); renderDinamico(); } });
   document.getElementById('turnoBuscar').addEventListener('input', renderTurnosTable);
   document.getElementById('diagBtn').addEventListener('click', diagnosticoFechaHora);
   document.querySelectorAll('.subtab').forEach(btn=>{
@@ -802,11 +824,13 @@ async function init(){
       document.getElementById('view-dim').style.display = tab==='dim' ? 'block' : 'none';
       document.getElementById('view-flota').style.display = tab==='flota' ? 'block' : 'none';
       document.getElementById('view-placa').style.display = tab==='placa' ? 'block' : 'none';
+      document.getElementById('view-dinamico').style.display = tab==='dinamico' ? 'block' : 'none';
       // Los filtros (Turno/Personal/Tipo/Revisión) solo aplican en las
-      // vistas que los usan de verdad: Por responsable y Por Placa.
-      document.getElementById('filtrosCompartidos').style.display = (tab==='personas' || tab==='placa') ? 'flex' : 'none';
+      // vistas que los usan de verdad: Por responsable, Por Placa y Dinámico.
+      document.getElementById('filtrosCompartidos').style.display = (tab==='personas' || tab==='placa' || tab==='dinamico') ? 'flex' : 'none';
       if(tab==='flota'){ loadFlota(); }
       if(tab==='placa'){ loadPlaca(); }
+      if(tab==='dinamico'){ loadDinamico(); }
     });
   });
   document.getElementById('calcBtn').addEventListener('click', calcularTiempo);
@@ -954,7 +978,7 @@ function renderProcesoSelector(){
 let currentView = 'dashboard';
 
 function hideAllViews(){
-  ['view-personas','view-dim','view-flota','view-placa','view-resumen','view-tendencia','view-estimador','view-config'].forEach(id=>{
+  ['view-personas','view-dim','view-flota','view-placa','view-dinamico','view-resumen','view-tendencia','view-estimador','view-config'].forEach(id=>{
     document.getElementById(id).style.display = 'none';
   });
 }
@@ -1043,16 +1067,20 @@ async function loadProceso(){
 
   const tabPlacaBtn = document.getElementById('tabPlacaBtn');
   tabPlacaBtn.style.display = currentProceso === 'recepcion' ? 'inline-block' : 'none';
+  const tabDinamicoBtn = document.getElementById('tabDinamicoBtn');
+  tabDinamicoBtn.style.display = currentProceso === 'recepcion' ? 'inline-block' : 'none';
   if(currentProceso === 'recepcion'){
     // Comparte el Día/Rango/Todo de arriba: si la pestaña ya está abierta,
     // se refresca sola cuando cambia la fecha/rango, igual que "Por responsable".
     if(document.querySelector('.tab[data-tab="placa"]').classList.contains('active')) loadPlaca();
-  } else if(document.querySelector('.tab[data-tab="placa"]').classList.contains('active')){
+    if(document.querySelector('.tab[data-tab="dinamico"]').classList.contains('active')) loadDinamico();
+  } else if(document.querySelector('.tab[data-tab="placa"]').classList.contains('active') || document.querySelector('.tab[data-tab="dinamico"]').classList.contains('active')){
     document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
     document.querySelector('.tab[data-tab="personas"]').classList.add('active');
     document.getElementById('view-personas').style.display = 'block';
     document.getElementById('view-dim').style.display = 'none';
     document.getElementById('view-placa').style.display = 'none';
+    document.getElementById('view-dinamico').style.display = 'none';
   }
 
   if(!currentFecha){
@@ -1358,6 +1386,119 @@ function renderPlaca(){
   };
 
   listWrap.innerHTML = ordenPlacas.map(k => bloqueHtml(k, grupos[k])).join('');
+}
+
+// ============================================================
+// Dinámico (Recepción) — comparte el mismo Día/Rango/Todo de arriba
+// que "Por responsable" y "Por Placa" (no tiene selector propio).
+// ============================================================
+const FLOTA_DINAMICO = 'VANS RUTEO DINAMICO';
+let cacheDinamico = [];
+
+async function loadDinamico(){
+  const listWrap = document.getElementById('dinamicoListWrap');
+  if(!currentFecha){
+    document.getElementById('dinamicoKpisWrap').innerHTML = '';
+    listWrap.innerHTML = '<div class="card"><div class="empty-state">Sin datos cargados para Recepción todavía.</div></div>';
+    return;
+  }
+  listWrap.innerHTML = '<div class="card"><div class="empty-state">Cargando…</div></div>';
+
+  const tipoSel = document.getElementById('tipoRecepcionFilter').value;
+  const p_tipo_extra = tipoSel === 'TODOS' ? null : tipoSel;
+  const params = { p_flota: FLOTA_DINAMICO, p_umbral_min: 3, p_minimo: CONFIG.minimos.recepcion||0, p_tipo_extra, p_fecha: null, p_fecha_inicio: null, p_fecha_fin: null };
+  if(modoFecha === 'DIA') params.p_fecha = currentFecha;
+  else if(modoFecha === 'RANGO'){ params.p_fecha_inicio = rangoInicio; params.p_fecha_fin = rangoFin; }
+
+  try{
+    const { data, error } = await supa.rpc('productividad_flota_atribuida', params);
+    if(error) throw error;
+    cacheDinamico = data || [];
+  } catch(err){ console.error(err); cacheDinamico = []; }
+  renderDinamico();
+}
+
+function renderDinamico(){
+  const kpisWrap = document.getElementById('dinamicoKpisWrap');
+  const listWrap = document.getElementById('dinamicoListWrap');
+
+  const filasFiltradas = filtrarPorResponsable(cacheDinamico);
+
+  if(cacheDinamico.length===0){
+    kpisWrap.innerHTML = '';
+    listWrap.innerHTML = '<div class="card"><div class="empty-state">Sin pistoleos de Dinámico en este período.</div></div>';
+    return;
+  }
+  if(filasFiltradas.length===0){
+    kpisWrap.innerHTML = '';
+    listWrap.innerHTML = '<div class="card"><div class="empty-state">Nadie cumple el filtro actual (turno / personal / revisión).</div></div>';
+    return;
+  }
+
+  const totalPedidos = filasFiltradas.reduce((a,r)=>a+Number(r.total_pedidos),0);
+  const promedioEquipo = filasFiltradas.reduce((a,r)=>a+Number(r.productividad_promedio),0)/filasFiltradas.length;
+  const top = filasFiltradas.reduce((a,b)=> Number(b.productividad_promedio) > Number(a.productividad_promedio) ? b : a);
+  const subEtiqueta = modoFecha === 'DIA' ? 'día seleccionado' : (modoFecha === 'RANGO' ? 'rango seleccionado' : 'todo el histórico');
+
+  kpisWrap.innerHTML = `
+    <div class="kpi"><div class="kpi-label">Total pistoleos Dinámico</div><div class="kpi-value">${totalPedidos.toLocaleString('es-PE')}</div><div class="kpi-sub">${subEtiqueta}</div></div>
+    <div class="kpi"><div class="kpi-label">Responsables activos</div><div class="kpi-value accent-blue">${filasFiltradas.length}</div><div class="kpi-sub">con al menos 1 pistoleo</div></div>
+    <div class="kpi"><div class="kpi-label">Productividad promedio</div><div class="kpi-value accent">${promedioEquipo.toFixed(1)}/h</div><div class="kpi-sub">con el cálculo atribuido</div></div>
+    <div class="kpi"><div class="kpi-label">Top</div><div class="kpi-value accent-amber">${Number(top.productividad_promedio).toFixed(1)}/h</div><div class="kpi-sub">${top.responsable}</div></div>
+  `;
+
+  const ordenados = filasFiltradas.slice().sort((a,b)=> b.productividad_promedio - a.productividad_promedio);
+
+  listWrap.innerHTML = ordenados.map(r=>{
+    const idSafe = 'dinamico-' + r.responsable.replace(/[^a-zA-Z0-9]/g,'_');
+    return `<details class="flota-card" data-responsable="${r.responsable.replace(/"/g,'&quot;')}" id="${idSafe}">
+      <summary>
+        <div class="flota-head-left">
+          <span class="flota-chevron">&#9656;</span>
+          <div class="flota-name">${r.responsable}<small>${r.total_pedidos} pedidos de Dinámico${modoFecha!=='DIA' ? ` · ${r.dias_trabajados} día${r.dias_trabajados>1?'s':''}` : ''}</small></div>
+        </div>
+        <div class="flota-summary-nums">
+          <div class="flota-prom"><div class="num">${Number(r.productividad_promedio).toFixed(1)}/h</div><div class="lbl">productividad</div></div>
+        </div>
+      </summary>
+      <div class="flota-body"><div class="flota-body-inner dinamico-detalle">Cargando…</div></div>
+    </details>`;
+  }).join('');
+
+  listWrap.querySelectorAll('.flota-card').forEach(card=>{
+    let loaded = false;
+    card.addEventListener('toggle', async ()=>{
+      if(!card.open || loaded) return;
+      loaded = true;
+      const inner = card.querySelector('.dinamico-detalle');
+      const responsable = card.dataset.responsable;
+      const tipoSel = document.getElementById('tipoRecepcionFilter').value;
+      const p_tipo_extra = tipoSel === 'TODOS' ? null : tipoSel;
+      const params = { p_flota: FLOTA_DINAMICO, p_responsable: responsable, p_umbral_min: 3, p_tipo_extra, p_fecha: null, p_fecha_inicio: null, p_fecha_fin: null };
+      if(modoFecha === 'DIA') params.p_fecha = currentFecha;
+      else if(modoFecha === 'RANGO'){ params.p_fecha_inicio = rangoInicio; params.p_fecha_fin = rangoFin; }
+
+      try{
+        const { data, error } = await supa.rpc('detalle_flota_atribuida', params);
+        if(error) throw error;
+        if(!data || data.length===0){ inner.innerHTML = '<span style="color:var(--text-muted); font-size:11.5px">Sin detalle.</span>'; return; }
+        inner.innerHTML = `<table>
+          <thead><tr><th>Hora</th><th>Siguiente escaneo</th><th class="num">Hueco atribuido</th></tr></thead>
+          <tbody>${data.map(d=>{
+            const hora = horaDeTexto(d.fecha_hora);
+            const sigHora = d.siguiente_hora ? horaDeTexto(d.siguiente_hora) : '—';
+            const sigFlota = d.siguiente_flota ? ` (${d.siguiente_flota})` : (d.siguiente_hora ? '' : ' (último)');
+            const claseColor = d.toco_piso ? 'fila-piso' : 'fila-real';
+            const nota = d.toco_piso ? ' · piso mín.' : '';
+            return `<tr><td>${hora}</td><td>${sigHora}${sigFlota}</td><td class="num ${claseColor}">${Number(d.minutos_atribuidos).toFixed(2)} min${nota}</td></tr>`;
+          }).join('')}</tbody>
+        </table>`;
+      } catch(err){
+        console.error(err);
+        inner.innerHTML = '<span style="color:var(--warn); font-size:11.5px">Error al cargar el detalle.</span>';
+      }
+    });
+  });
 }
 
 // ============================================================
