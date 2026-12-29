@@ -161,10 +161,8 @@
   .tab{ background:none; border:none; color:var(--text-muted); font-family:var(--font-mono); font-size:12.5px; padding:10px 4px; margin-right:20px; cursor:pointer; border-bottom:2px solid transparent; }
   .tab.active{ color:var(--primary); border-bottom-color:var(--primary); }
   .tab:hover:not(.active){ color:var(--text-secondary); }
-  .subtabs{ display:inline-flex; gap:3px; margin-bottom:18px; background:var(--surface); border:1px solid var(--border); border-radius:9px; padding:3px; }
-  .subtab{ background:none; border:none; color:var(--text-secondary); font-family:var(--font-mono); font-size:11.5px; padding:8px 14px; cursor:pointer; border-radius:6px; }
-  .subtab.active{ background:var(--primary-dim); color:#C9B8FF; }
-  .subtab:hover:not(.active){ color:var(--text-primary); }
+  body.solo-carga #fechaControls, body.solo-carga #procesoSelector, body.solo-carga .wrap > .kpis,
+  body.solo-carga #filtrosCompartidos, body.solo-carga .tabs, body.solo-carga #view-personas, body.solo-carga #footnote{ display:none !important; }
   .umbral-label{ display:flex; flex-direction:column; gap:5px; font-family:var(--font-mono); font-size:10.5px; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.05em; }
   .umbral-label input{ background:var(--surface-raised); color:var(--text-primary); border:1px solid var(--border-strong); border-radius:7px; padding:7px 9px; font-family:var(--font-mono); font-size:13px; }
   .umbral-unidad{ font-size:10px; color:var(--text-muted); text-transform:none; margin-left:4px; }
@@ -451,6 +449,18 @@
       </div>
     </div>
     <div class="card">
+      <div class="card-title" id="semanaTitulo">Por semana</div>
+      <div class="card-sub">Semanas de lunes a domingo dentro del mes · promedio simple de sus días con data</div>
+      <div class="legend" id="semanaLegend"></div>
+      <div class="table-wrap"><svg id="semanaChart" viewBox="0 0 1000 270" style="width:100%; min-width:640px; display:block"></svg></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Por mes</div>
+      <div class="card-sub">Últimos 12 meses con data · promedio simple de sus días</div>
+      <div class="legend" id="mesLegend"></div>
+      <div class="table-wrap"><svg id="mesChart" viewBox="0 0 1000 270" style="width:100%; min-width:640px; display:block"></svg></div>
+    </div>
+    <div class="card">
       <div class="card-title" id="tendenciaDetalleTitulo">Detalle por día</div>
       <div class="table-wrap" style="max-height:420px; overflow-y:auto">
         <table>
@@ -494,33 +504,28 @@
     </div>
   </div>
 
+  <div id="view-carga" style="display:none">
+    <div class="card">
+      <div class="card-title">Cargar archivos</div>
+      <div class="card-sub">Sube el Excel de cada proceso — se dedupea automáticamente por código + fecha/hora exacta (excepto anclaje, que cuenta cada reescaneo)</div>
+      <div id="dropzonesWrap"></div>
+      <details open style="margin-top:14px; border-top:1px solid var(--border); padding-top:14px">
+        <summary style="cursor:pointer; font-family:var(--font-mono); font-size:12px; color:var(--text-secondary)">📅 Ver días con data cargada</summary>
+        <div id="diasCargadosWrap" style="margin-top:14px">Cargando…</div>
+      </details>
+      <details style="margin-top:10px; border-top:1px solid var(--border); padding-top:14px">
+        <summary style="cursor:pointer; font-family:var(--font-mono); font-size:12px; color:var(--text-secondary)">🔧 Diagnóstico de fecha/hora</summary>
+        <div style="font-size:11.5px; color:var(--text-muted); margin:8px 0">
+          Muestra lo que está realmente guardado en la base, sin ningún formateo. Si aquí la hora no coincide con el Excel, el problema está en el guardado, no en la pantalla.
+        </div>
+        <button class="btn btn-ghost" id="diagBtn" style="padding:6px 12px; font-size:11px">Revisar últimos registros</button>
+        <div id="diagWrap" style="margin-top:12px"></div>
+      </details>
+    </div>
+  </div>
+
   <div id="view-config" style="display:none">
-    <div class="subtabs">
-      <button class="subtab active" data-subtab="datos">📁 Datos</button>
-      <button class="subtab" data-subtab="torre">🎛 Torre de Control</button>
-    </div>
-
-    <div id="cfg-datos">
-      <div class="card">
-        <div class="card-title">Cargar archivos</div>
-        <div class="card-sub">Sube el Excel de cada proceso — se dedupea automáticamente por código + fecha/hora exacta (excepto anclaje, que cuenta cada reescaneo)</div>
-        <div id="dropzonesWrap"></div>
-        <details style="margin-top:14px; border-top:1px solid var(--border); padding-top:14px">
-          <summary style="cursor:pointer; font-family:var(--font-mono); font-size:12px; color:var(--text-secondary)">📅 Ver días con data cargada</summary>
-          <div id="diasCargadosWrap" style="margin-top:14px">Cargando…</div>
-        </details>
-        <details style="margin-top:10px; border-top:1px solid var(--border); padding-top:14px">
-          <summary style="cursor:pointer; font-family:var(--font-mono); font-size:12px; color:var(--text-secondary)">🔧 Diagnóstico de fecha/hora</summary>
-          <div style="font-size:11.5px; color:var(--text-muted); margin:8px 0">
-            Muestra lo que está realmente guardado en la base, sin ningún formateo. Si aquí la hora no coincide con el Excel, el problema está en el guardado, no en la pantalla.
-          </div>
-          <button class="btn btn-ghost" id="diagBtn" style="padding:6px 12px; font-size:11px">Revisar últimos registros</button>
-          <div id="diagWrap" style="margin-top:12px"></div>
-        </details>
-      </div>
-    </div>
-
-    <div id="cfg-torre" style="display:none">
+    <div id="cfg-torre">
       <div class="card">
         <div class="card-title">🚩 Flotas</div>
         <div class="card-sub">Elige qué Flotas se muestran en "Por Flota" (Anclaje) — las que destildes se ocultan de esa vista, pero el dato sigue intacto en la base.</div>
@@ -780,9 +785,36 @@ function setStatus(ok){
 // ============================================================
 // Carga inicial
 // ============================================================
-async function init(){
-  renderProcesoSelector();
+// La carga de archivos vive en su propia pestaña (?vista=carga). Al guardar
+// avisa al panel abierto para que se actualice solo.
+const ES_VENTANA_CARGA = new URLSearchParams(location.search).get('vista') === 'carga';
+const canalCarga = 'BroadcastChannel' in window ? new BroadcastChannel('panel-carga') : null;
+
+async function initVentanaCarga(){
+  document.body.classList.add('solo-carga');
+  document.title = 'Carga de archivos · Warehouse';
   renderDropzones();
+  document.getElementById('diagBtn').addEventListener('click', diagnosticoFechaHora);
+  await loadConfig();
+  document.getElementById('eyebrow').textContent = 'Carga de archivos';
+  document.getElementById('mainTitle').textContent = 'Carga de archivos';
+  if(document.getElementById('statusDot').classList.contains('ok')){
+    document.getElementById('subtitle').textContent = 'Al guardar, el panel abierto se actualiza solo';
+  }
+  document.getElementById('view-carga').style.display = 'block';
+  await loadDiasCargados();
+}
+
+async function refrescarTrasCarga(){
+  Object.keys(cacheEstimador).forEach(k=> delete cacheEstimador[k]);
+  if(currentView === 'dashboard'){ await loadFechas(); await loadProceso(); }
+  else await renderView();
+}
+
+async function init(){
+  if(ES_VENTANA_CARGA) return initVentanaCarga();
+  if(canalCarga) canalCarga.onmessage = refrescarTrasCarga;
+  renderProcesoSelector();
   await loadConfig();
   await loadFechas();
   document.getElementById('turnoFilter').addEventListener('change', ()=>{ renderPersonasTable(); renderKPIs(); if(currentProceso==='recepcion'){ renderPlaca(); renderDinamico(); } });
@@ -837,17 +869,6 @@ async function init(){
   document.getElementById('filtrosLimpiarLink').addEventListener('click', limpiarFiltros);
   document.getElementById('anomaliaFilter').addEventListener('change', ()=>{ renderPersonasTable(); renderKPIs(); if(currentProceso==='recepcion'){ renderPlaca(); renderDinamico(); } });
   document.getElementById('turnoBuscar').addEventListener('input', renderTurnosTable);
-  document.getElementById('diagBtn').addEventListener('click', diagnosticoFechaHora);
-  document.querySelectorAll('.subtab').forEach(btn=>{
-    btn.addEventListener('click', ()=>{
-      document.querySelectorAll('.subtab').forEach(b=>b.classList.remove('active'));
-      btn.classList.add('active');
-      const sub = btn.dataset.subtab;
-      ['datos','torre'].forEach(s=>{
-        document.getElementById('cfg-'+s).style.display = (s===sub) ? 'block' : 'none';
-      });
-    });
-  });
   document.getElementById('anomGuardarBtn').addEventListener('click', guardarUmbrales);
   document.getElementById('anomProbarBtn').addEventListener('click', probarUmbrales);
   document.getElementById('flotasMostrarTodasBtn').addEventListener('click', mostrarTodasLasFlotas);
@@ -1040,6 +1061,11 @@ function renderProcesoSelector(){
     btn.addEventListener('click', ()=>{ currentView = key; renderView(); });
     wrap.appendChild(btn);
   });
+  const carga = document.createElement('button');
+  carga.className = 'proceso-btn';
+  carga.textContent = '📁 Cargar archivos ↗';
+  carga.addEventListener('click', ()=> window.open(location.pathname + '?vista=carga', 'carga'));
+  wrap.appendChild(carga);
 }
 
 let currentView = 'dashboard';
@@ -1070,7 +1096,7 @@ async function renderView(){
   kpisEl.style.display = 'none'; tabsEl.style.display = 'none'; fechaControls.style.display = 'none'; filtrosCompartidos.style.display = 'none'; footnote.style.display = 'none';
   document.getElementById('eyebrow').textContent = { resumen:'Resumen general', tendencia:'Tendencia', estimador:'Estimador', config:'Configuración' }[currentView];
   document.getElementById('mainTitle').textContent = { resumen:'Resumen general', tendencia:'Tendencia de productividad', estimador:'¿Cuánto nos demoraríamos?', config:'Ajustes del dashboard' }[currentView];
-  document.getElementById('subtitle').textContent = { resumen:'Los 3 procesos, un solo ranking', tendencia:'Cómo evoluciona el ritmo del equipo', estimador:'Planifica según el ritmo real', config:'Turnos, mínimos y carga de archivos' }[currentView];
+  document.getElementById('subtitle').textContent = { resumen:'Los 3 procesos, un solo ranking', tendencia:'Cómo evoluciona el ritmo del equipo', estimador:'Planifica según el ritmo real', config:'Flotas, turnos, mínimos y umbrales' }[currentView];
 
   if(currentView === 'resumen'){ document.getElementById('view-resumen').style.display = 'block'; await loadResumen(); }
   if(currentView === 'tendencia'){ document.getElementById('view-tendencia').style.display = 'block'; await loadTendencia(); }
@@ -1080,7 +1106,6 @@ async function renderView(){
     renderTurnosTable(); renderMinimosTable();
     renderUmbralesInputs();
     loadResponsablesConocidos();
-    loadDiasCargados();
     loadFlotasChecklist();
   }
 }
@@ -1151,7 +1176,7 @@ async function loadProceso(){
   }
 
   if(!currentFecha){
-    document.getElementById('personasBody').innerHTML = '<tr><td colspan="8" class="empty-state">Sin datos cargados para este proceso todavía — ve a Configuración para subir un archivo.</td></tr>';
+    document.getElementById('personasBody').innerHTML = '<tr><td colspan="8" class="empty-state">Sin datos cargados para este proceso todavía — usa «Cargar archivos» para subir uno.</td></tr>';
     document.getElementById('tableBody').innerHTML = '<tr><td colspan="3" class="empty-state">Sin datos</td></tr>';
     ['kpiTotal','kpiPlacas','kpiTop','kpiResp'].forEach(id=> document.getElementById(id).textContent = '—');
     document.getElementById('kpiTopName').textContent = '—';
@@ -1994,7 +2019,7 @@ function renderResumen(){
   document.getElementById('resTotalLabel').textContent = mesResumen ? 'Pedidos del mes' : 'Pedidos históricos';
 
   if(combinado.length===0){
-    wrap.innerHTML = '<div class="card"><div class="empty-state">Todavía no hay data — sube archivos desde Configuración.</div></div>';
+    wrap.innerHTML = '<div class="card"><div class="empty-state">Todavía no hay data — súbelos con «Cargar archivos».</div></div>';
     document.getElementById('narrativaResumen').textContent = 'Sin datos suficientes todavía.';
     ['resTotal','resResp','resTop'].forEach(id=> document.getElementById(id).textContent = '—');
     document.getElementById('resTopName').textContent = '—';
@@ -2160,6 +2185,78 @@ function serieTendencia(proceso, mes){
   return { proceso, puntos, claves: Object.keys(puntos).sort(), diarios: rows.map(r=>Number(r.productividad_promedio)) };
 }
 
+// Semanas del mes, de lunes a domingo: la Semana 1 va del día 1 al primer domingo.
+function semanasDelMes(mes){
+  const ultimo = Number(finDeMes(mes).slice(8));
+  const inicio = (new Date(Date.UTC(Number(mes.slice(0,4)), Number(mes.slice(5,7))-1, 1)).getUTCDay() + 6) % 7; // lunes = 0
+  const semanas = [];
+  for(let desde=1, hasta=7-inicio; desde<=ultimo; desde=hasta+1, hasta+=7){
+    semanas.push({ desde, hasta: Math.min(hasta, ultimo) });
+  }
+  return semanas;
+}
+
+// Barras agrupadas: un grupo por periodo, una barra por proceso.
+function dibujarBarras(svg, grupos, procesos){
+  svg.innerHTML = '';
+  const W=1000,H=270,padL=40,padR=10,padT=22,padB=42;
+  const plotH=H-padT-padB, paso=(W-padL-padR)/Math.max(grupos.length,1);
+  const valores = grupos.flatMap(g=>g.valores).filter(v=>v!==null);
+  const max = Math.max(...valores, 1)*1.1;
+  const texto = (x,y,t,extra={})=>{ const n = el('text',{x,y,class:'axis-label','text-anchor':'middle',...extra}); n.textContent=t; svg.appendChild(n); };
+  [0,0.5,1].forEach(f=>{
+    const y = padT+plotH*(1-f);
+    svg.appendChild(el('line',{x1:padL,x2:W-padR,y1:y,y2:y,class:'gridline'}));
+    texto(padL-8, y+3, Math.round(max*f), {'text-anchor':'end'});
+  });
+  const ancho = Math.min(56, paso*0.8/procesos.length);
+  grupos.forEach((g,i)=>{
+    const centro = padL+paso*(i+0.5);
+    let x = centro - ancho*procesos.length/2;
+    g.valores.forEach((v,j)=>{
+      if(v!==null){
+        const h = v/max*plotH, y = padT+plotH-h, an = ancho-2, r = Math.min(4, h, an/2);
+        const barra = el('path',{ d:`M${x},${y+h} V${y+r} Q${x},${y} ${x+r},${y} H${x+an-r} Q${x+an},${y} ${x+an},${y+r} V${y+h} Z`, fill:COLOR_PROCESO[procesos[j]], class:'bar-seg' });
+        const t = el('title',{}); t.textContent = `${PROCESOS[procesos[j]].label} · ${g.etiqueta}: ${v.toFixed(1)}/h`; barra.appendChild(t);
+        svg.appendChild(barra);
+        texto(x+an/2, y-5, procesos.length>1 ? Math.round(v) : v.toFixed(1), {style:'fill:var(--text-primary); font-size:11px'});
+      }
+      x += ancho;
+    });
+    if(g.valores.every(v=>v===null)) texto(centro, padT+plotH-8, 'sin data');
+    texto(centro, H-24, g.etiqueta, {style:'font-size:11px'});
+    if(g.detalle) texto(centro, H-9, g.detalle);
+  });
+}
+
+function renderSemanasYMeses(procesos){
+  const todas = Object.keys(PROCESOS).flatMap(k => cacheTendencia[k].map(r=>String(r.fecha)));
+  const meses = mesesDe(todas);
+  const mesSemana = tendenciaMes || meses[0];
+  const leyenda = procesos.length>1
+    ? procesos.map(p=>`<div class="legend-item"><span class="legend-dot" style="background:${COLOR_PROCESO[p]}"></span>${PROCESOS[p].label}</div>`).join('')
+    : '';
+  document.getElementById('semanaLegend').innerHTML = leyenda;
+  document.getElementById('mesLegend').innerHTML = leyenda;
+  document.getElementById('semanaTitulo').textContent = mesSemana ? `Por semana · ${fmtMes(mesSemana)}` : 'Por semana';
+  const svgSemana = document.getElementById('semanaChart'), svgMes = document.getElementById('mesChart');
+  if(!mesSemana){ svgSemana.innerHTML = ''; svgMes.innerHTML = ''; return; }
+
+  const valor = (proceso, filtro)=>{
+    const vals = cacheTendencia[proceso].filter(r=>filtro(String(r.fecha))).map(r=>Number(r.productividad_promedio));
+    return vals.length ? promedio(vals) : null;
+  };
+  dibujarBarras(svgSemana, semanasDelMes(mesSemana).map((s,i)=>({
+    etiqueta: `Semana ${i+1}`,
+    detalle: s.desde===s.hasta ? `día ${s.desde}` : `${s.desde}–${s.hasta}`,
+    valores: procesos.map(p=>valor(p, f => f.startsWith(mesSemana) && Number(f.slice(8,10))>=s.desde && Number(f.slice(8,10))<=s.hasta))
+  })), procesos);
+  dibujarBarras(svgMes, meses.slice(0,12).reverse().map(m=>({
+    etiqueta: fmtMesCorto(m),
+    valores: procesos.map(p=>valor(p, f => f.startsWith(m)))
+  })), procesos);
+}
+
 // 2ª mitad vs 1ª mitad de los puntos visibles.
 function variacion(serie){
   const vals = serie.claves.map(c=>serie.puntos[c].prom);
@@ -2185,6 +2282,7 @@ function renderTendencia(){
   const sel = document.getElementById('tendenciaProceso').value;
   const comparar = sel === 'TODOS';
   const series = (comparar ? Object.keys(PROCESOS) : [sel]).map(p => serieTendencia(p, mes));
+  renderSemanasYMeses(comparar ? Object.keys(PROCESOS) : [sel]);
   const claves = [...new Set(series.flatMap(s=>s.claves))].sort();
   const unidad = mes ? 'día' : 'mes';
   document.getElementById('tendenciaSub').textContent = mes
@@ -2748,22 +2846,17 @@ async function loadDiasCargados(){
   const wrap = document.getElementById('diasCargadosWrap');  wrap.textContent = 'Cargando…';
   try{
     const results = await Promise.all(Object.keys(PROCESOS).map(key => supa.rpc('fechas_disponibles', { p_proceso: key })));
-    wrap.innerHTML = '';
-    const grid = document.createElement('div');
-    grid.style.cssText = 'display:grid; grid-template-columns:repeat(3,1fr); gap:14px';
-    Object.keys(PROCESOS).forEach((key,i)=>{
-      const data = results[i].data || [];
-      const box = document.createElement('div');
-      const rows = data.length===0
-        ? '<div class="empty-state" style="padding:12px 0">Sin data</div>'
-        : data.map(r=>`<div style="display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px solid var(--border); font-family:var(--font-mono); font-size:11.5px;">
-            <span>${fmtFechaCorta(r.fecha)}</span>
-            <span style="color:var(--text-secondary)">${r.total}</span>
-          </div>`).join('');
-      box.innerHTML = `<div class="card-title" style="font-size:13px; margin-bottom:8px">${PROCESOS[key].label}</div>${rows}`;
-      grid.appendChild(box);
-    });
-    wrap.appendChild(grid);
+    const keys = Object.keys(PROCESOS);
+    const totales = {};
+    keys.forEach((key,i)=> (results[i].data||[]).forEach(r=>{ (totales[r.fecha] = totales[r.fecha] || {})[key] = r.total; }));
+    const fechas = Object.keys(totales).sort().reverse();
+    if(fechas.length===0){ wrap.innerHTML = '<div class="empty-state">Sin data</div>'; return; }
+    wrap.innerHTML = `<div class="table-wrap" style="max-height:360px; overflow-y:auto"><table>
+      <thead><tr><th>Fecha</th>${keys.map(k=>`<th style="text-align:right">${PROCESOS[k].label}</th>`).join('')}</tr></thead>
+      <tbody>${fechas.map(f=>`<tr><td class="placa">${fmtFechaConAnio(f)}</td>${keys.map(k=> totales[f][k] != null
+        ? `<td class="num">${totales[f][k]}</td>`
+        : '<td class="num" style="color:var(--amber)">Falta</td>').join('')}</tr>`).join('')}</tbody>
+    </table></div>`;
   } catch(err){
     console.error(err);
     wrap.textContent = 'Error al cargar.';
@@ -2999,7 +3092,8 @@ async function guardarTodo(){
   btn.textContent = '💾 Guardar cambios';
   resumen.innerHTML = `<span style="color:var(--positive)">✅ Confirmado —</span> ${resultados.join(' · ')}`;
   actualizarBotonGuardar();
-  if(procesosAGuardar.some(([k])=>k===currentProceso)) await loadFechas();
+  if(!ES_VENTANA_CARGA && procesosAGuardar.some(([k])=>k===currentProceso)) await loadFechas();
+  if(canalCarga) canalCarga.postMessage('actualizado');
   // Puede haber nombres nuevos sin turno: refrescamos pendientes y días.
   await loadResponsablesConocidos();
   loadDiasCargados();
