@@ -204,6 +204,9 @@
   .btn-ghost{ background:none; border:1px solid var(--border-strong); color:var(--text-secondary); }
   .btn-ghost:hover{ color:var(--text-primary); border-color:var(--text-muted); }
 
+  .chart-wrap{ position:relative; }
+  .chart-tip{ position:absolute; top:8px; display:none; pointer-events:none; z-index:20; background:var(--surface-raised); border:1px solid var(--border-strong); border-radius:8px; padding:8px 10px; font-family:var(--font-mono); font-size:11.5px; color:var(--text-primary); white-space:nowrap; }
+  .chart-tip .fila{ display:flex; align-items:center; gap:6px; margin-top:3px; color:var(--text-secondary); }
   .empty-state{ text-align:center; color:var(--text-muted); padding:30px; font-size:13px; }
   .footnote{ margin-top:18px; font-size:11px; color:var(--text-muted); text-align:center; font-family:var(--font-mono); }
 </style>
@@ -223,9 +226,11 @@
     <div class="controls" id="fechaControls">
       <div class="modo-fecha" id="modoFechaToggle">
         <div class="modo-btn active" data-modo="DIA">Día</div>
+        <div class="modo-btn" data-modo="MES">Mes</div>
         <div class="modo-btn" data-modo="RANGO">Rango</div>
         <div class="modo-btn" data-modo="TODO">Todo</div>
       </div>
+      <select id="mesSelector" style="display:none"></select>
       <select id="fechaSelector"><option>Cargando fechas…</option></select>
       <input type="date" id="rangoInicioInput" style="display:none">
       <span class="rango-nota" id="rangoHastaLabel" style="display:none">hasta</span>
@@ -366,9 +371,11 @@
       <div class="controls" style="margin-bottom:0">
         <div class="modo-fecha" id="modoFechaFlota">
           <div class="modo-btn active" data-modo="DIA">Día</div>
+          <div class="modo-btn" data-modo="MES">Mes</div>
           <div class="modo-btn" data-modo="RANGO">Rango</div>
           <div class="modo-btn" data-modo="TODO">Todo</div>
         </div>
+        <select id="flotaMesSelector" style="display:none"></select>
         <select id="flotaFechaSelector"><option>Cargando fechas…</option></select>
         <input type="date" id="flotaRangoInicio" style="display:none">
         <span class="rango-nota" id="flotaRangoHasta" style="display:none">hasta</span>
@@ -412,9 +419,10 @@
           <option value="etiquetado">Etiquetado</option>
           <option value="anclaje">Anclaje</option>
         </select>
+        <select id="resumenMes"><option value="">Todo el histórico</option></select>
       </div>
       <div class="kpis" style="margin-bottom:0">
-        <div class="kpi"><div class="kpi-label">Pedidos históricos</div><div class="kpi-value" id="resTotal">—</div><div class="kpi-sub" id="resTotalSub">suma de los 3 procesos</div></div>
+        <div class="kpi"><div class="kpi-label" id="resTotalLabel">Pedidos históricos</div><div class="kpi-value" id="resTotal">—</div><div class="kpi-sub" id="resTotalSub">suma de los 3 procesos</div></div>
         <div class="kpi"><div class="kpi-label">Responsables activos</div><div class="kpi-value" id="resResp">—</div><div class="kpi-sub">personas únicas con data</div></div>
         <div class="kpi"><div class="kpi-label">Top</div><div class="kpi-value accent" id="resTop">—</div><div class="kpi-sub" id="resTopName">—</div></div>
       </div>
@@ -425,29 +433,35 @@
   <div id="view-tendencia" style="display:none">
     <div class="card">
       <div class="card-title">Tendencia de productividad</div>
-      <div class="card-sub">Promedio simple del equipo por día · elige el proceso</div>
+      <div class="card-sub" id="tendenciaSub">Promedio simple del equipo</div>
       <div class="controls" style="margin-bottom:16px">
         <select id="tendenciaProceso">
+          <option value="TODOS">Los 3 procesos</option>
           <option value="recepcion">Recepción</option>
           <option value="etiquetado">Etiquetado</option>
           <option value="anclaje">Anclaje</option>
         </select>
+        <select id="tendenciaMes"><option value="">Todos los meses</option></select>
       </div>
       <div class="kpis" id="tendenciaKpis" style="margin-bottom:16px"></div>
-      <svg id="tendenciaChart" viewBox="0 0 1000 280"></svg>
+      <div class="legend" id="tendenciaLegend"></div>
+      <div class="chart-wrap">
+        <svg id="tendenciaChart" viewBox="0 0 1000 280" style="width:100%; display:block"></svg>
+        <div class="chart-tip" id="tendenciaTip"></div>
+      </div>
     </div>
     <div class="card">
-      <div class="card-title">Detalle por día</div>
-      <div class="table-wrap">
+      <div class="card-title" id="tendenciaDetalleTitulo">Detalle por día</div>
+      <div class="table-wrap" style="max-height:420px; overflow-y:auto">
         <table>
-          <thead><tr><th>Fecha</th><th style="text-align:right">Pedidos</th><th style="text-align:right">Responsables activos</th><th style="text-align:right">Productividad promedio</th></tr></thead>
+          <thead id="tendenciaHead"></thead>
           <tbody id="tendenciaBody"><tr><td colspan="4" class="empty-state">Cargando…</td></tr></tbody>
         </table>
       </div>
     </div>
     <div class="card">
       <div class="card-title">¿Cómo estamos por proceso y tipo?</div>
-      <div class="card-sub">Productividad promedio histórica y top performer, cruzando todo el historial cargado</div>
+      <div class="card-sub" id="resumenTipoSub">Productividad promedio y top performer</div>
       <div id="resumenTipoWrap">Cargando…</div>
     </div>
   </div>
@@ -650,7 +664,8 @@ const PROCESOS = {
 
 let currentProceso = 'recepcion';
 let currentFecha = null;
-let modoFecha = 'DIA'; // 'DIA' | 'RANGO' | 'TODO'
+let modoFecha = 'DIA'; // 'DIA' | 'MES' | 'RANGO' | 'TODO'
+let mesActual = null; // 'YYYY-MM'
 let rangoInicio = null;
 let rangoFin = null;
 let fechasDisponiblesCache = []; // [{fecha, total}], desc, para el proceso actual
@@ -725,6 +740,38 @@ function fmtFechaConAnio(f){ const p = partesFecha(f); return p ? `${p.d} ${MESE
 function fmtFechaDM(f){ const p = partesFecha(f); return p ? `${p.d}/${String(p.mes).padStart(2,'0')}` : '—'; }
 function fmtFechaLarga(f){ const p = partesFecha(f); return p ? `${parseInt(p.d,10)} de ${MESES_LARGOS[p.mes-1]}` : '—'; }
 function fmtFechaLargaAnio(f){ const p = partesFecha(f); return p ? `${parseInt(p.d,10)} de ${MESES_LARGOS[p.mes-1]} de ${p.a}` : '—'; }
+function fmtMes(m){ return `${MESES_LARGOS[Number(m.slice(5,7))-1]} ${m.slice(0,4)}`; }
+function fmtMesCorto(m){ return `${MESES_CORTOS[Number(m.slice(5,7))-1]} ${m.slice(2,4)}`; }
+function capitalizar(t){ return t.charAt(0).toUpperCase() + t.slice(1); }
+function finDeMes(m){
+  const d = new Date(Date.UTC(Number(m.slice(0,4)), Number(m.slice(5,7)), 0));
+  return `${m}-${pad2(d.getUTCDate())}`;
+}
+// Meses presentes en una lista de fechas "YYYY-MM-DD", del más reciente al más antiguo.
+function mesesDe(fechas){ return [...new Set(fechas.map(f=>String(f).slice(0,7)))].sort().reverse(); }
+function opcionesMes(meses){ return meses.map(m=>`<option value="${m}">${capitalizar(fmtMes(m))}</option>`).join(''); }
+
+// Selector de mes + selector de día (solo los días de ese mes).
+function pintarMesYDia(selMes, selDia, mes, fecha){
+  selMes.innerHTML = opcionesMes(mesesDe(fechasDisponiblesCache.map(f=>f.fecha)));
+  selMes.value = mes;
+  selDia.innerHTML = fechasDisponiblesCache.filter(f=>f.fecha.startsWith(mes))
+    .map(f=>`<option value="${f.fecha}">${fmtFechaConAnio(f.fecha)} (${f.total})</option>`).join('');
+  selDia.value = fecha;
+}
+function ultimaFechaDeMes(mes){
+  const dias = fechasDisponiblesCache.map(f=>f.fecha).filter(f=>f.startsWith(mes)).sort();
+  return dias[dias.length-1] || null;
+}
+// Límites del período para las consultas que no son de un solo día.
+function limitesPeriodo(){
+  if(modoFecha === 'RANGO') return { inicio: rangoInicio, fin: rangoFin };
+  if(modoFecha === 'MES' && mesActual) return { inicio: mesActual+'-01', fin: finDeMes(mesActual) };
+  return { inicio: null, fin: null };
+}
+function etiquetaPeriodo(){
+  return { DIA:'día seleccionado', MES: mesActual ? fmtMes(mesActual) : 'mes', RANGO:'rango seleccionado', TODO:'todo el histórico' }[modoFecha];
+}
 function setStatus(ok){
   const dot = document.getElementById('statusDot');
   dot.className = 'status-dot ' + (ok ? 'ok' : 'error');
@@ -742,6 +789,16 @@ async function init(){
   document.getElementById('personalFilter').addEventListener('change', ()=>{ renderPersonasTable(); renderKPIs(); if(currentProceso==='recepcion'){ renderPlaca(); renderDinamico(); } });
   document.getElementById('tipoRecepcionFilter').addEventListener('change', async ()=>{ await loadPersonas(); renderPersonasTable(); renderKPIs(); if(currentProceso==='recepcion'){ await loadPlaca(); await loadDinamico(); } });
   document.getElementById('fechaSelector').addEventListener('change', async (e)=>{ currentFecha = e.target.value; await loadProceso(); });
+  document.getElementById('mesSelector').addEventListener('change', async (e)=>{
+    mesActual = e.target.value;
+    if(modoFecha === 'DIA') currentFecha = ultimaFechaDeMes(mesActual);
+    await loadProceso();
+  });
+  document.getElementById('flotaMesSelector').addEventListener('change', async (e)=>{
+    flotaMes = e.target.value;
+    if(modoFechaFlota === 'DIA') currentFlotaFecha = ultimaFechaDeMes(flotaMes);
+    await loadFlota();
+  });
   document.querySelectorAll('#modoFechaToggle .modo-btn').forEach(btn=>{
     btn.addEventListener('click', ()=> switchModoFecha(btn.dataset.modo));
   });
@@ -800,6 +857,9 @@ async function init(){
   document.querySelectorAll('#modoFechaFlota .modo-btn').forEach(btn=>{
     btn.addEventListener('click', async ()=>{
       if(btn.dataset.modo === modoFechaFlota) return;
+      if(btn.dataset.modo === 'DIA' && modoFechaFlota === 'MES' && currentFlotaFecha && !currentFlotaFecha.startsWith(flotaMes)){
+        currentFlotaFecha = ultimaFechaDeMes(flotaMes) || currentFlotaFecha;
+      }
       modoFechaFlota = btn.dataset.modo;
       await loadFlota();
     });
@@ -834,7 +894,9 @@ async function init(){
     });
   });
   document.getElementById('calcBtn').addEventListener('click', calcularTiempo);
-  document.getElementById('tendenciaProceso').addEventListener('change', loadTendencia);
+  document.getElementById('tendenciaProceso').addEventListener('change', renderTendencia);
+  document.getElementById('tendenciaMes').addEventListener('change', (e)=>{ tendenciaMes = e.target.value; renderTendencia(); loadResumenTipo(); });
+  document.getElementById('resumenMes').addEventListener('change', loadResumen);
   document.getElementById('estimadorProceso').addEventListener('change', renderEstimadorLabel);
   document.getElementById('resumenProceso').addEventListener('change', renderResumen);
   await loadProceso();
@@ -886,19 +948,12 @@ async function loadFechas(){
       renderModoFechaUI();
       return;
     }
-    fechasDisponiblesCache.forEach(row=>{
-      const opt = document.createElement('option');
-      opt.value = row.fecha;
-      opt.textContent = fmtFechaConAnio(row.fecha) + ` (${row.total})`;
-      sel.appendChild(opt);
-    });
-    // El modo (Día/Rango/Todo) y la fecha elegida se mantienen al cambiar
+    // El modo (Día/Mes/Rango/Todo) y la fecha elegida se mantienen al cambiar
     // de proceso — solo se ajustan si dejan de tener sentido (la fecha ya
     // no tiene data en este proceso).
     if(!currentFecha || !fechasDisponiblesCache.some(f=>f.fecha===currentFecha)){
       currentFecha = fechasDisponiblesCache[0].fecha;
     }
-    sel.value = currentFecha;
     if(!rangoInicio || !rangoFin){
       const ordenAsc = [...fechasDisponiblesCache].sort((a,b)=> a.fecha < b.fecha ? -1 : 1);
       rangoFin = ordenAsc[ordenAsc.length-1].fecha;
@@ -918,7 +973,15 @@ function renderModoFechaUI(){
   document.querySelectorAll('#modoFechaToggle .modo-btn').forEach(b=>{
     b.classList.toggle('active', b.dataset.modo === modoFecha);
   });
+  const hayFechas = fechasDisponiblesCache.length > 0;
   document.getElementById('fechaSelector').style.display = modoFecha === 'DIA' ? 'inline-block' : 'none';
+  document.getElementById('mesSelector').style.display = hayFechas && (modoFecha === 'DIA' || modoFecha === 'MES') ? 'inline-block' : 'none';
+  if(hayFechas){
+    const meses = mesesDe(fechasDisponiblesCache.map(f=>f.fecha));
+    if(modoFecha === 'DIA' && currentFecha) mesActual = currentFecha.slice(0,7);
+    else if(!meses.includes(mesActual)) mesActual = meses[0];
+    pintarMesYDia(document.getElementById('mesSelector'), document.getElementById('fechaSelector'), mesActual, currentFecha);
+  }
   document.getElementById('rangoInicioInput').style.display = modoFecha === 'RANGO' ? 'inline-block' : 'none';
   document.getElementById('rangoHastaLabel').style.display = modoFecha === 'RANGO' ? 'inline-block' : 'none';
   document.getElementById('rangoFinInput').style.display = modoFecha === 'RANGO' ? 'inline-block' : 'none';
@@ -942,6 +1005,10 @@ function renderModoFechaUI(){
 
 async function switchModoFecha(nuevo){
   if(nuevo === modoFecha) return;
+  // Al volver a "Día" desde "Mes", el día debe caer dentro del mes elegido.
+  if(nuevo === 'DIA' && modoFecha === 'MES' && currentFecha && !currentFecha.startsWith(mesActual)){
+    currentFecha = ultimaFechaDeMes(mesActual) || currentFecha;
+  }
   modoFecha = nuevo;
   renderModoFechaUI();
   await loadProceso();
@@ -1115,8 +1182,7 @@ async function loadPersonas(){
         n_sesiones: r.n_sesiones, duracion_activa_min: r.duracion_activa_min
       }));
     } else {
-      const p_fecha_inicio = modoFecha === 'RANGO' ? rangoInicio : null;
-      const p_fecha_fin = modoFecha === 'RANGO' ? rangoFin : null;
+      const { inicio: p_fecha_inicio, fin: p_fecha_fin } = limitesPeriodo();
       const { data, error } = await supa.rpc('productividad_historica', { p_proceso: currentProceso, p_umbral_min: 3, p_tipo_extra, p_fecha_inicio, p_fecha_fin, p_minimo: CONFIG.minimos[currentProceso]||0, p_flotas_excluidas: flotasExcluidasParam() });
       if(error) throw error;
       cachePersonas = (data||[]).map(r=>({
@@ -1142,33 +1208,35 @@ async function loadHoraData(){
 // ============================================================
 function loadFlotaFechas(){
   const sel = document.getElementById('flotaFechaSelector');
-  sel.innerHTML = '';
   if(fechasDisponiblesCache.length===0){
     sel.innerHTML = '<option value="">Sin datos cargados</option>';
     currentFlotaFecha = null;
     return;
   }
-  fechasDisponiblesCache.forEach(row=>{
-    const opt = document.createElement('option');
-    opt.value = row.fecha;
-    opt.textContent = fmtFechaConAnio(row.fecha) + ` (${row.total})`;
-    sel.appendChild(opt);
-  });
   if(!currentFlotaFecha || !fechasDisponiblesCache.some(f=>f.fecha===currentFlotaFecha)){
     currentFlotaFecha = fechasDisponiblesCache[0].fecha;
   }
-  sel.value = currentFlotaFecha;
+  renderModoFechaFlotaUI();
 }
 
 // Modo de fecha propio de la vista Flota (independiente del de arriba)
 let modoFechaFlota = 'DIA';
 let flotaRangoInicio = null, flotaRangoFin = null;
+let flotaMes = null;
 
 function renderModoFechaFlotaUI(){
   document.querySelectorAll('#modoFechaFlota .modo-btn').forEach(b=>{
     b.classList.toggle('active', b.dataset.modo === modoFechaFlota);
   });
+  const hayFechas = fechasDisponiblesCache.length > 0;
   document.getElementById('flotaFechaSelector').style.display = modoFechaFlota === 'DIA' ? 'inline-block' : 'none';
+  document.getElementById('flotaMesSelector').style.display = hayFechas && (modoFechaFlota === 'DIA' || modoFechaFlota === 'MES') ? 'inline-block' : 'none';
+  if(hayFechas){
+    const meses = mesesDe(fechasDisponiblesCache.map(f=>f.fecha));
+    if(modoFechaFlota === 'DIA' && currentFlotaFecha) flotaMes = currentFlotaFecha.slice(0,7);
+    else if(!meses.includes(flotaMes)) flotaMes = meses[0];
+    pintarMesYDia(document.getElementById('flotaMesSelector'), document.getElementById('flotaFechaSelector'), flotaMes, currentFlotaFecha);
+  }
   document.getElementById('flotaRangoInicio').style.display = modoFechaFlota === 'RANGO' ? 'inline-block' : 'none';
   document.getElementById('flotaRangoHasta').style.display = modoFechaFlota === 'RANGO' ? 'inline-block' : 'none';
   document.getElementById('flotaRangoFin').style.display = modoFechaFlota === 'RANGO' ? 'inline-block' : 'none';
@@ -1202,6 +1270,7 @@ async function loadFlota(){
 
   const params = { p_umbral_min: 3, p_fecha: null, p_fecha_inicio: null, p_fecha_fin: null, p_minimo: CONFIG.minimos.anclaje||0 };
   if(modoFechaFlota === 'DIA') params.p_fecha = currentFlotaFecha;
+  else if(modoFechaFlota === 'MES'){ params.p_fecha_inicio = flotaMes+'-01'; params.p_fecha_fin = finDeMes(flotaMes); }
   else if(modoFechaFlota === 'RANGO'){ params.p_fecha_inicio = flotaRangoInicio; params.p_fecha_fin = flotaRangoFin; }
 
   try{
@@ -1245,7 +1314,7 @@ function renderFlota(){
   });
 
   kpisWrap.innerHTML = `
-    <div class="kpi"><div class="kpi-label">Total pistoleos</div><div class="kpi-value">${totalPistoleos.toLocaleString('es-PE')}</div><div class="kpi-sub">anclaje · ${modoFechaFlota === 'DIA' ? 'día seleccionado' : (modoFechaFlota === 'RANGO' ? 'rango' : 'todo el histórico')}</div></div>
+    <div class="kpi"><div class="kpi-label">Total pistoleos</div><div class="kpi-value">${totalPistoleos.toLocaleString('es-PE')}</div><div class="kpi-sub">anclaje · ${{ DIA:'día seleccionado', MES: flotaMes ? fmtMes(flotaMes) : 'mes', RANGO:'rango', TODO:'todo el histórico' }[modoFechaFlota]}</div></div>
     <div class="kpi"><div class="kpi-label">Flotas activas</div><div class="kpi-value">${flotasKeys.length}</div><div class="kpi-sub">con al menos 1 pistoleo</div></div>
     <div class="kpi"><div class="kpi-label">Top Flota</div><div class="kpi-value accent">${topFlota ? topFlotaProm.toFixed(1)+'/h' : '—'}</div><div class="kpi-sub">${topFlota || '—'}</div></div>
     <div class="kpi"><div class="kpi-label">Sin flota asignada</div><div class="kpi-value" style="color:${sinAsignarTotal>0 ? 'var(--warn)':'var(--text-primary)'}">${sinAsignarTotal}</div><div class="kpi-sub">${totalPistoleos>0 ? ((sinAsignarTotal/totalPistoleos)*100).toFixed(1)+'% del total' : '—'}</div></div>
@@ -1305,7 +1374,7 @@ async function loadPlaca(){
   const p_tipo_extra = tipoSel === 'TODOS' ? null : tipoSel;
   const params = { p_proceso:'recepcion', p_umbral_min:3, p_tipo_extra, p_minimo: CONFIG.minimos.recepcion||0, p_fecha:null, p_fecha_inicio:null, p_fecha_fin:null };
   if(modoFecha === 'DIA') params.p_fecha = currentFecha;
-  else if(modoFecha === 'RANGO'){ params.p_fecha_inicio = rangoInicio; params.p_fecha_fin = rangoFin; }
+  else { const l = limitesPeriodo(); params.p_fecha_inicio = l.inicio; params.p_fecha_fin = l.fin; }
 
   try{
     const { data, error } = await supa.rpc('productividad_por_dimension', params);
@@ -1348,7 +1417,7 @@ function renderPlaca(){
     if(prom > topPlacaProm){ topPlacaProm = prom; topPlaca = k; }
   });
   const responsablesUnicos = new Set(filasFiltradas.map(r=>r.responsable)).size;
-  const subEtiqueta = modoFecha === 'DIA' ? 'día seleccionado' : (modoFecha === 'RANGO' ? 'rango seleccionado' : 'todo el histórico');
+  const subEtiqueta = etiquetaPeriodo();
 
   kpisWrap.innerHTML = `
     <div class="kpi"><div class="kpi-label">Total pistoleos</div><div class="kpi-value">${totalPistoleos.toLocaleString('es-PE')}</div><div class="kpi-sub">${subEtiqueta}</div></div>
@@ -1408,7 +1477,7 @@ async function loadDinamico(){
   const p_tipo_extra = tipoSel === 'TODOS' ? null : tipoSel;
   const params = { p_flota: FLOTA_DINAMICO, p_umbral_min: 3, p_minimo: CONFIG.minimos.recepcion||0, p_tipo_extra, p_fecha: null, p_fecha_inicio: null, p_fecha_fin: null };
   if(modoFecha === 'DIA') params.p_fecha = currentFecha;
-  else if(modoFecha === 'RANGO'){ params.p_fecha_inicio = rangoInicio; params.p_fecha_fin = rangoFin; }
+  else { const l = limitesPeriodo(); params.p_fecha_inicio = l.inicio; params.p_fecha_fin = l.fin; }
 
   try{
     const { data, error } = await supa.rpc('productividad_flota_atribuida', params);
@@ -1438,7 +1507,7 @@ function renderDinamico(){
   const totalPedidos = filasFiltradas.reduce((a,r)=>a+Number(r.total_pedidos),0);
   const promedioEquipo = filasFiltradas.reduce((a,r)=>a+Number(r.productividad_promedio),0)/filasFiltradas.length;
   const top = filasFiltradas.reduce((a,b)=> Number(b.productividad_promedio) > Number(a.productividad_promedio) ? b : a);
-  const subEtiqueta = modoFecha === 'DIA' ? 'día seleccionado' : (modoFecha === 'RANGO' ? 'rango seleccionado' : 'todo el histórico');
+  const subEtiqueta = etiquetaPeriodo();
 
   kpisWrap.innerHTML = `
     <div class="kpi"><div class="kpi-label">Total pistoleos Dinámico</div><div class="kpi-value">${totalPedidos.toLocaleString('es-PE')}</div><div class="kpi-sub">${subEtiqueta}</div></div>
@@ -1476,7 +1545,7 @@ function renderDinamico(){
       const p_tipo_extra = tipoSel === 'TODOS' ? null : tipoSel;
       const params = { p_flota: FLOTA_DINAMICO, p_responsable: responsable, p_umbral_min: 3, p_tipo_extra, p_fecha: null, p_fecha_inicio: null, p_fecha_fin: null };
       if(modoFecha === 'DIA') params.p_fecha = currentFecha;
-      else if(modoFecha === 'RANGO'){ params.p_fecha_inicio = rangoInicio; params.p_fecha_fin = rangoFin; }
+      else { const l = limitesPeriodo(); params.p_fecha_inicio = l.inicio; params.p_fecha_fin = l.fin; }
 
       try{
         const { data, error } = await supa.rpc('detalle_flota_atribuida', params);
@@ -1633,14 +1702,13 @@ function renderKPIs(){
     // segunda tarjeta pasa a mostrar cuántos días entraron en el cálculo.
     dimLabelTxt = 'Días con data';
     totalPistoleos = cachePersonas.reduce((a,r)=> a + Number(r.total_pedidos), 0);
-    const desde = modoFecha === 'RANGO' ? rangoInicio : null;
-    const hasta = modoFecha === 'RANGO' ? rangoFin : null;
+    const { inicio: desde, fin: hasta } = limitesPeriodo();
     dimValueTxt = fechasDisponiblesCache.filter(f => (!desde || f.fecha >= desde) && (!hasta || f.fecha <= hasta)).length;
   }
   document.getElementById('kpiDimLabel').textContent = dimLabelTxt;
   document.getElementById('kpiTotal').textContent = totalPistoleos.toLocaleString('es-PE');
   document.getElementById('kpiPlacas').textContent = dimValueTxt;
-  document.getElementById('kpiTotalSub').textContent = modoFecha === 'DIA' ? 'día seleccionado' : (modoFecha === 'RANGO' ? 'rango seleccionado' : 'todo el histórico');
+  document.getElementById('kpiTotalSub').textContent = etiquetaPeriodo();
 
   if(rows.length===0){
     document.getElementById('kpiTop').textContent = '—';
@@ -1664,7 +1732,7 @@ function renderKPIs(){
     document.getElementById('narrativaDia').textContent =
       `El ${fechaFmt}, el equipo de ${proc.label.toLowerCase()} procesó ${totalPistoleos.toLocaleString('es-PE')} pedidos entre ${rows.length} responsables (promedio de ${promedioEquipo.toFixed(1)}/h). ${top.responsable} lideró el día con ${Number(top.productividad).toFixed(1)}/h. Clic en cualquier fila para ver el detalle de sesiones.`;
   } else {
-    const periodoTxt = modoFecha === 'TODO' ? 'todo el histórico cargado' : `el rango ${fmtFechaDM(rangoInicio)} – ${fmtFechaDM(rangoFin)}`;
+    const periodoTxt = modoFecha === 'TODO' ? 'todo el histórico cargado' : modoFecha === 'MES' ? fmtMes(mesActual) : `el rango ${fmtFechaDM(rangoInicio)} – ${fmtFechaDM(rangoFin)}`;
     document.getElementById('narrativaDia').textContent =
       `En ${periodoTxt}, ${rows.length} responsables de ${proc.label.toLowerCase()} sumaron ${totalPistoleos.toLocaleString('es-PE')} pedidos (promedio de ${promedioEquipo.toFixed(1)}/h por día trabajado). ${top.responsable} lidera con ${Number(top.productividad).toFixed(1)}/h. Clic en cualquier fila para ver su productividad día por día.`;
   }
@@ -1746,8 +1814,7 @@ function renderPersonasTable(){
         sTable += '</tbody></table>';
         panel.innerHTML = sTable;
       } else {
-        const p_fecha_inicio = modoFecha === 'RANGO' ? rangoInicio : null;
-        const p_fecha_fin = modoFecha === 'RANGO' ? rangoFin : null;
+        const { inicio: p_fecha_inicio, fin: p_fecha_fin } = limitesPeriodo();
         const { data, error } = await supa.rpc('productividad_diaria_responsable', { p_proceso: currentProceso, p_responsable: p.responsable, p_umbral_min: 3, p_fecha_inicio, p_fecha_fin, p_minimo: CONFIG.minimos[currentProceso]||0, p_flotas_excluidas: flotasExcluidasParam() });
         if(error){ panel.innerHTML = '<span style="color:var(--warn)">Error al cargar el detalle</span>'; return; }
         if(!data || data.length===0){ panel.innerHTML = '<span style="color:var(--text-muted); font-size:11.5px">Sin días registrados en este período.</span>'; return; }
@@ -1836,12 +1903,32 @@ function renderChartAndTable(){
 // ============================================================
 let cacheHistoricoPorProceso = { recepcion:[], etiquetado:[], anclaje:[] };
 
+let resumenPedido = 0; // descarta respuestas viejas si se cambia de mes rápido
+
+function periodoResumen(){
+  const mes = document.getElementById('resumenMes').value;
+  return mes ? { p_fecha_inicio: mes+'-01', p_fecha_fin: finDeMes(mes) } : {};
+}
+
+// Meses con data en cualquiera de los 3 procesos.
+async function mesesConData(){
+  const res = await Promise.all(Object.keys(PROCESOS).map(key => supa.rpc('fechas_disponibles', { p_proceso: key })));
+  return mesesDe(res.flatMap(r => (r.data||[]).map(x=>x.fecha)));
+}
+
 async function loadResumen(){
+  const pedido = ++resumenPedido;
   document.getElementById('resumenTopsWrap').innerHTML = '<div class="empty-state">Cargando…</div>';
   try{
+    const sel = document.getElementById('resumenMes');
+    const elegido = sel.value;
+    const meses = await mesesConData();
+    sel.innerHTML = '<option value="">Todo el histórico</option>' + opcionesMes(meses);
+    sel.value = meses.includes(elegido) ? elegido : '';
     const results = await Promise.all(Object.keys(PROCESOS).map(key =>
-      supa.rpc('productividad_historica', { p_proceso: key, p_umbral_min: 3, p_minimo: CONFIG.minimos[key]||0, p_flotas_excluidas: flotasExcluidasParam() })
+      supa.rpc('productividad_historica', { p_proceso: key, p_umbral_min: 3, p_minimo: CONFIG.minimos[key]||0, p_flotas_excluidas: flotasExcluidasParam(), ...periodoResumen() })
     ));
+    if(pedido !== resumenPedido) return;
     Object.keys(PROCESOS).forEach((key,i)=>{
       cacheHistoricoPorProceso[key] = (results[i].data || []).map(r => ({...r, proceso: key}));
     });
@@ -1884,7 +1971,7 @@ function wireTopExpand(container){
         loaded = true;
         panel.textContent = 'Cargando…';
         const { data, error } = await supa.rpc('productividad_diaria_responsable', {
-          p_proceso: tr.dataset.proceso, p_responsable: tr.dataset.responsable, p_umbral_min: 3, p_minimo: CONFIG.minimos[tr.dataset.proceso]||0, p_flotas_excluidas: flotasExcluidasParam()
+          p_proceso: tr.dataset.proceso, p_responsable: tr.dataset.responsable, p_umbral_min: 3, p_minimo: CONFIG.minimos[tr.dataset.proceso]||0, p_flotas_excluidas: flotasExcluidasParam(), ...periodoResumen()
         });
         if(error || !data || data.length===0){ panel.textContent = 'Sin días registrados.'; return; }
         panel.innerHTML = data.map(d=>{
@@ -1903,6 +1990,9 @@ function renderResumen(){
   const combinado = [...cacheHistoricoPorProceso.recepcion, ...cacheHistoricoPorProceso.etiquetado, ...cacheHistoricoPorProceso.anclaje];
   const wrap = document.getElementById('resumenTopsWrap');
 
+  const mesResumen = document.getElementById('resumenMes').value;
+  document.getElementById('resTotalLabel').textContent = mesResumen ? 'Pedidos del mes' : 'Pedidos históricos';
+
   if(combinado.length===0){
     wrap.innerHTML = '<div class="card"><div class="empty-state">Todavía no hay data — sube archivos desde Configuración.</div></div>';
     document.getElementById('narrativaResumen').textContent = 'Sin datos suficientes todavía.';
@@ -1915,7 +2005,7 @@ function renderResumen(){
   const totalPedidos = conjunto.reduce((a,r)=>a+Number(r.total_pedidos),0);
   const respUnicos = new Set(conjunto.map(r=>r.responsable)).size;
 
-  document.getElementById('resTotalSub').textContent = filtro==='TODOS' ? 'suma de los 3 procesos' : PROCESOS[filtro].label;
+  document.getElementById('resTotalSub').textContent = (filtro==='TODOS' ? 'suma de los 3 procesos' : PROCESOS[filtro].label) + (mesResumen ? ` · ${fmtMes(mesResumen)}` : '');
 
   if(conjunto.length===0){
     document.getElementById('resTotal').textContent = '0';
@@ -1959,48 +2049,79 @@ function renderResumen(){
 // ============================================================
 // Tendencia (línea de tiempo)
 // ============================================================
-let cacheTendencia = [];
+let cacheTendencia = { recepcion:[], etiquetado:[], anclaje:[] };
+let tendenciaMes = null;   // null = sin elegir (abre en el último mes), '' = todos
+let tendenciaPedido = 0;
+// Validados contra el fondo de las tarjetas (contraste y daltonismo).
+const COLOR_PROCESO = { recepcion:'#7C5CFC', etiquetado:'#0F9F8F', anclaje:'#B97A14' };
 
 async function loadTendencia(){
-  const proceso = document.getElementById('tendenciaProceso').value;
+  const pedido = ++tendenciaPedido;
+  const keys = Object.keys(PROCESOS);
+  const body = document.getElementById('tendenciaBody');
+  body.innerHTML = '<tr><td colspan="4" class="empty-state">Cargando…</td></tr>';
   try{
-    const { data, error } = await supa.rpc('tendencia_diaria', { p_proceso: proceso, p_umbral_min: 3 });
-    if(error) throw error;
-    cacheTendencia = data || [];
-  } catch(err){ console.error(err); cacheTendencia = []; }
+    const res = await Promise.all(keys.map(k => supa.rpc('tendencia_diaria', { p_proceso: k, p_umbral_min: 3 })));
+    if(pedido !== tendenciaPedido) return;
+    const fallo = res.find(r=>r.error);
+    if(fallo) throw fallo.error;
+    keys.forEach((k,i)=>{
+      cacheTendencia[k] = (res[i].data||[]).slice().sort((a,b)=> String(a.fecha).localeCompare(String(b.fecha)));
+    });
+  } catch(err){
+    console.error(err);
+    keys.forEach(k=> cacheTendencia[k] = []);
+    renderTendencia();
+    body.innerHTML = `<tr><td colspan="4" class="empty-state">Error al cargar la tendencia: ${err.message||err}</td></tr>`;
+    return;
+  }
+
+  const meses = mesesDe(keys.flatMap(k => cacheTendencia[k].map(r=>r.fecha)));
+  if(tendenciaMes === null || (tendenciaMes && !meses.includes(tendenciaMes))) tendenciaMes = meses[0] || '';
+  const sel = document.getElementById('tendenciaMes');
+  sel.innerHTML = '<option value="">Todos los meses</option>' + opcionesMes(meses);
+  sel.value = tendenciaMes;
+
+  cacheResumenTipo = {};
   renderTendencia();
   loadResumenTipo();
 }
 
-let cacheResumenTipo = null;
+let cacheResumenTipo = {};   // por mes ('' = histórico)
 
 async function loadResumenTipo(){
   const wrap = document.getElementById('resumenTipoWrap');
-  if(cacheResumenTipo){ renderResumenTipo(); return; }
+  const mes = tendenciaMes || '';
+  document.getElementById('resumenTipoSub').textContent = 'Productividad promedio y top performer · ' + (mes ? fmtMes(mes) : 'todo el histórico');
+  if(cacheResumenTipo[mes]){ renderResumenTipo(cacheResumenTipo[mes]); return; }
   wrap.textContent = 'Cargando…';
+  const periodo = mes ? { p_fecha_inicio: mes+'-01', p_fecha_fin: finDeMes(mes) } : {};
+  let bloques = [];
   try{
     const [recPickup, recTransfer, etiquetado, anclaje] = await Promise.all([
-      supa.rpc('productividad_historica', { p_proceso:'recepcion', p_umbral_min:3, p_tipo_extra:'PICKUP', p_minimo: CONFIG.minimos.recepcion||0 }),
-      supa.rpc('productividad_historica', { p_proceso:'recepcion', p_umbral_min:3, p_tipo_extra:'TRANSFERENCIA BU', p_minimo: CONFIG.minimos.recepcion||0 }),
-      supa.rpc('productividad_historica', { p_proceso:'etiquetado', p_umbral_min:3, p_minimo: CONFIG.minimos.etiquetado||0 }),
-      supa.rpc('productividad_historica', { p_proceso:'anclaje', p_umbral_min:3, p_minimo: CONFIG.minimos.anclaje||0, p_flotas_excluidas: flotasExcluidasParam() }),
+      supa.rpc('productividad_historica', { p_proceso:'recepcion', p_umbral_min:3, p_tipo_extra:'PICKUP', p_minimo: CONFIG.minimos.recepcion||0, ...periodo }),
+      supa.rpc('productividad_historica', { p_proceso:'recepcion', p_umbral_min:3, p_tipo_extra:'TRANSFERENCIA BU', p_minimo: CONFIG.minimos.recepcion||0, ...periodo }),
+      supa.rpc('productividad_historica', { p_proceso:'etiquetado', p_umbral_min:3, p_minimo: CONFIG.minimos.etiquetado||0, ...periodo }),
+      supa.rpc('productividad_historica', { p_proceso:'anclaje', p_umbral_min:3, p_minimo: CONFIG.minimos.anclaje||0, p_flotas_excluidas: flotasExcluidasParam(), ...periodo }),
     ]);
-    cacheResumenTipo = [
+    bloques = [
       { label:'Recepción · Pickup', rows: recPickup.data || [] },
       { label:'Recepción · Transferencia BU', rows: recTransfer.data || [] },
       { label:'Etiquetado', rows: etiquetado.data || [] },
       { label:'Anclaje', rows: anclaje.data || [] },
     ];
-  } catch(err){ console.error(err); cacheResumenTipo = []; }
-  renderResumenTipo();
+    cacheResumenTipo[mes] = bloques;
+  } catch(err){ console.error(err); }
+  if(mes !== (tendenciaMes || '')) return;
+  renderResumenTipo(bloques);
 }
 
-function renderResumenTipo(){
+function renderResumenTipo(bloques){
   const wrap = document.getElementById('resumenTipoWrap');
-  if(!cacheResumenTipo || cacheResumenTipo.length===0){ wrap.innerHTML = '<div class="empty-state">Sin datos todavía.</div>'; return; }
+  if(bloques.length===0){ wrap.innerHTML = '<div class="empty-state">Sin datos todavía.</div>'; return; }
   const grid = document.createElement('div');
   grid.style.cssText = 'display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px';
-  grid.innerHTML = cacheResumenTipo.map(bloque=>{
+  grid.innerHTML = bloques.map(bloque=>{
     if(bloque.rows.length===0){
       return `<div class="kpi"><div class="kpi-label">${bloque.label}</div><div class="kpi-value">—</div><div class="kpi-sub">sin data</div></div>`;
     }
@@ -2016,58 +2137,96 @@ function renderResumenTipo(){
   wrap.appendChild(grid);
 }
 
+function promedio(vals){ return vals.reduce((a,v)=>a+v,0) / vals.length; }
+
+// Puntos de un proceso: por día si hay un mes elegido; por mes si se ven todos.
+// El valor mensual es el promedio simple de los días con data.
+function serieTendencia(proceso, mes){
+  const rows = cacheTendencia[proceso].filter(r => !mes || String(r.fecha).startsWith(mes));
+  const grupos = {};
+  rows.forEach(r=>{
+    const clave = mes ? r.fecha : String(r.fecha).slice(0,7);
+    (grupos[clave] = grupos[clave] || []).push(r);
+  });
+  const puntos = {};
+  Object.entries(grupos).forEach(([clave, dias])=>{
+    puntos[clave] = {
+      prom: promedio(dias.map(d=>Number(d.productividad_promedio))),
+      pedidos: dias.reduce((a,d)=>a+Number(d.total_pedidos),0),
+      personas: promedio(dias.map(d=>Number(d.n_responsables))),
+      dias: dias.length
+    };
+  });
+  return { proceso, puntos, claves: Object.keys(puntos).sort(), diarios: rows.map(r=>Number(r.productividad_promedio)) };
+}
+
+// 2ª mitad vs 1ª mitad de los puntos visibles.
+function variacion(serie){
+  const vals = serie.claves.map(c=>serie.puntos[c].prom);
+  if(vals.length < 2) return null;
+  const mitad = Math.floor(vals.length/2);
+  const a = promedio(vals.slice(0,mitad)), b = promedio(vals.slice(mitad));
+  return a === 0 ? 0 : ((b-a)/a)*100;
+}
+function textoVariacion(d){ return d === null ? '—' : (d>=0?'▲ +':'▼ ') + Math.abs(d).toFixed(0) + '%'; }
+function colorVariacion(d){ return d === null ? 'var(--text-secondary)' : d >= 0 ? 'var(--positive)' : 'var(--warn)'; }
+
 function renderTendencia(){
   const chart = document.getElementById('tendenciaChart');
+  const head = document.getElementById('tendenciaHead');
   const body = document.getElementById('tendenciaBody');
   const kpisEl = document.getElementById('tendenciaKpis');
-  chart.innerHTML = ''; body.innerHTML = ''; kpisEl.innerHTML = '';
+  const legend = document.getElementById('tendenciaLegend');
+  const tip = document.getElementById('tendenciaTip');
+  chart.innerHTML = ''; head.innerHTML = ''; body.innerHTML = ''; kpisEl.innerHTML = ''; legend.innerHTML = '';
+  tip.style.display = 'none'; chart.onmousemove = null; chart.onmouseleave = null;
 
-  if(cacheTendencia.length===0){
-    body.innerHTML = '<tr><td colspan="4" class="empty-state">Sin datos para este proceso todavía.</td></tr>';
+  const mes = tendenciaMes || '';
+  const sel = document.getElementById('tendenciaProceso').value;
+  const comparar = sel === 'TODOS';
+  const series = (comparar ? Object.keys(PROCESOS) : [sel]).map(p => serieTendencia(p, mes));
+  const claves = [...new Set(series.flatMap(s=>s.claves))].sort();
+  const unidad = mes ? 'día' : 'mes';
+  document.getElementById('tendenciaSub').textContent = mes
+    ? `Promedio simple del equipo por día · ${fmtMes(mes)}`
+    : 'Promedio por mes (promedio simple de sus días con data) · elige un mes para verlo día por día';
+  document.getElementById('tendenciaDetalleTitulo').textContent = `Detalle por ${unidad}`;
+
+  if(claves.length===0){
+    body.innerHTML = '<tr><td colspan="4" class="empty-state">Sin datos para este período todavía.</td></tr>';
     return;
   }
 
-  // --- KPIs acumulados del período ---
-  const values = cacheTendencia.map(r=>Number(r.productividad_promedio));
-  const totalPedidosPeriodo = cacheTendencia.reduce((a,r)=>a+Number(r.total_pedidos),0);
-  const promAcumulado = values.reduce((a,v)=>a+v,0) / values.length;
-  let mejorDia = cacheTendencia[0];
-  cacheTendencia.forEach(r=>{ if(Number(r.productividad_promedio) > Number(mejorDia.productividad_promedio)) mejorDia = r; });
-
-  let tendenciaTxt = '—', tendenciaColor = 'var(--text-secondary)';
-  if(values.length >= 2){
-    const mitad = Math.floor(values.length/2);
-    const primera = values.slice(0, mitad || 1);
-    const segunda = values.slice(mitad || 1);
-    const promPrimera = primera.reduce((a,v)=>a+v,0)/primera.length;
-    const promSegunda = segunda.reduce((a,v)=>a+v,0)/segunda.length;
-    const delta = promPrimera===0 ? 0 : ((promSegunda-promPrimera)/promPrimera)*100;
-    tendenciaColor = delta >= 0 ? 'var(--positive)' : 'var(--warn)';
-    tendenciaTxt = (delta>=0?'▲ +':'▼ ') + Math.abs(delta).toFixed(0) + '%';
+  // --- KPIs ---
+  if(comparar){
+    kpisEl.innerHTML = series.map(s=>{
+      const nombre = PROCESOS[s.proceso].label;
+      if(s.claves.length===0) return `<div class="kpi"><div class="kpi-label">${nombre}</div><div class="kpi-value">—</div><div class="kpi-sub">sin data</div></div>`;
+      const d = variacion(s);
+      return `<div class="kpi"><div class="kpi-label">${nombre}</div><div class="kpi-value">${promedio(s.diarios).toFixed(1)}/h</div>
+        <div class="kpi-sub"><span style="color:${colorVariacion(d)}">${textoVariacion(d)}</span> 2ª vs 1ª mitad</div></div>`;
+    }).join('');
+    legend.innerHTML = series.map(s=>`<div class="legend-item"><span class="legend-dot" style="background:${COLOR_PROCESO[s.proceso]}"></span>${PROCESOS[s.proceso].label}</div>`).join('');
+  } else {
+    const s = series[0];
+    const d = variacion(s);
+    const mejor = s.claves.reduce((a,c)=> s.puntos[c].prom > s.puntos[a].prom ? c : a, s.claves[0]);
+    const pedidos = s.claves.reduce((a,c)=>a+s.puntos[c].pedidos,0);
+    kpisEl.innerHTML = `
+      <div class="kpi"><div class="kpi-label">Productividad promedio</div><div class="kpi-value accent">${promedio(s.diarios).toFixed(1)}/h</div><div class="kpi-sub">${s.diarios.length} día${s.diarios.length===1?'':'s'}</div></div>
+      <div class="kpi"><div class="kpi-label">Pedidos del período</div><div class="kpi-value">${pedidos.toLocaleString('es-PE')}</div><div class="kpi-sub">suma de todos los días</div></div>
+      <div class="kpi"><div class="kpi-label">Mejor ${unidad}</div><div class="kpi-value">${s.puntos[mejor].prom.toFixed(1)}/h</div><div class="kpi-sub">${mes ? fmtFechaCorta(mejor) : fmtMes(mejor)}</div></div>
+      <div class="kpi"><div class="kpi-label">Tendencia</div><div class="kpi-value" style="color:${colorVariacion(d)}">${textoVariacion(d)}</div><div class="kpi-sub">2ª mitad vs 1ª mitad del período</div></div>`;
   }
 
-  kpisEl.innerHTML = `
-    <div class="kpi"><div class="kpi-label">Productividad promedio acumulada</div><div class="kpi-value accent">${promAcumulado.toFixed(1)}/h</div><div class="kpi-sub">${values.length} días</div></div>
-    <div class="kpi"><div class="kpi-label">Pedidos del período</div><div class="kpi-value">${totalPedidosPeriodo.toLocaleString('es-PE')}</div><div class="kpi-sub">suma de todos los días</div></div>
-    <div class="kpi"><div class="kpi-label">Mejor día</div><div class="kpi-value">${Number(mejorDia.productividad_promedio).toFixed(1)}/h</div><div class="kpi-sub">${fmtFechaCorta(mejorDia.fecha)}</div></div>
-    <div class="kpi"><div class="kpi-label">Tendencia</div><div class="kpi-value" style="color:${tendenciaColor}">${tendenciaTxt}</div><div class="kpi-sub">1ª mitad vs 2ª mitad del período</div></div>
-  `;
-
-  const W=1000,H=280,padL=40,padB=30,padT=16,padR=16;
+  // --- Gráfico ---
+  const W=1000,H=280,padL=40,padB=30,padT=16,padR=24;
   const plotW=W-padL-padR, plotH=H-padT-padB;
-  const n = cacheTendencia.length;
-  const max = Math.max(...values)*1.1;
-  const min = 0;
-  const stepX = n>1 ? plotW/(n-1) : 0;
-  const xFor = i => padL + i*stepX;
-  const yFor = v => padT + plotH*(1-(v-min)/(max-min));
-
-  const defs = el('defs',{});
-  const grad = el('linearGradient',{id:'tendenciaGrad', x1:'0', y1:'0', x2:'0', y2:'1'});
-  grad.appendChild(el('stop',{offset:'0%','stop-color':'#7C5CFC','stop-opacity':'0.35'}));
-  grad.appendChild(el('stop',{offset:'100%','stop-color':'#7C5CFC','stop-opacity':'0'}));
-  defs.appendChild(grad);
-  chart.appendChild(defs);
+  const n = claves.length;
+  const max = Math.max(...series.flatMap(s=>s.claves.map(c=>s.puntos[c].prom)), 1) * 1.1;
+  const xFor = i => n>1 ? padL + i*plotW/(n-1) : padL + plotW/2;
+  const yFor = v => padT + plotH*(1 - v/max);
+  const etiqueta = c => mes ? fmtFechaDM(c) : fmtMesCorto(c);
 
   [0,0.25,0.5,0.75,1].forEach(f=>{
     const y = padT+plotH*(1-f);
@@ -2075,52 +2234,55 @@ function renderTendencia(){
     const t = el('text',{x:padL-8,y:y+3,class:'axis-label','text-anchor':'end'}); t.textContent = Math.round(max*f);
     chart.appendChild(t);
   });
+  // Máximo ~16 etiquetas en el eje para que no se monten.
+  const paso = Math.ceil(n/16);
+  claves.forEach((c,i)=>{
+    if((n-1-i) % paso !== 0) return;
+    const t = el('text',{x:xFor(i), y:H-8, class:'axis-label','text-anchor':'middle'}); t.textContent = etiqueta(c);
+    chart.appendChild(t);
+  });
+  const guia = el('line',{x1:0,x2:0,y1:padT,y2:padT+plotH,stroke:'#5F5F7D','stroke-width':1,visibility:'hidden'});
+  chart.appendChild(guia);
 
-  let pathD = '';
-  const points = cacheTendencia.map((r,i)=>({x:xFor(i), y:yFor(Number(r.productividad_promedio))}));
-  if(points.length===1){
-    pathD = `M ${points[0].x},${points[0].y}`;
-  } else {
-    pathD = `M ${points[0].x},${points[0].y} `;
-    for(let i=0;i<points.length-1;i++){
-      const p0=points[i], p1=points[i+1];
-      const midX=(p0.x+p1.x)/2, midY=(p0.y+p1.y)/2;
-      pathD += `Q ${p0.x},${p0.y} ${midX},${midY} `;
+  series.forEach(s=>{
+    const color = COLOR_PROCESO[s.proceso];
+    const pts = claves.map((c,i)=> s.puntos[c] ? { x:xFor(i), y:yFor(s.puntos[c].prom) } : null).filter(Boolean);
+    if(pts.length>1){
+      chart.appendChild(el('path',{d:'M '+pts.map(p=>`${p.x},${p.y}`).join(' L '), fill:'none', stroke:color, 'stroke-width':2, 'stroke-linejoin':'round'}));
     }
-    pathD += `T ${points[points.length-1].x},${points[points.length-1].y}`;
-  }
-
-  if(points.length>1){
-    const areaD = pathD + ` L ${points[points.length-1].x},${padT+plotH} L ${points[0].x},${padT+plotH} Z`;
-    chart.appendChild(el('path',{d:areaD, fill:'url(#tendenciaGrad)', stroke:'none'}));
-  }
-
-  const promLineY = yFor(promAcumulado);
-  chart.appendChild(el('line',{x1:padL,x2:W-padR,y1:promLineY,y2:promLineY,stroke:'#5F5F7D','stroke-width':1,'stroke-dasharray':'4 4',opacity:0.6}));
-  const promLabel = el('text',{x:W-padR,y:promLineY-6,class:'axis-label','text-anchor':'end'}); promLabel.textContent = `promedio ${promAcumulado.toFixed(1)}/h`;
-  chart.appendChild(promLabel);
-
-  chart.appendChild(el('path',{d:pathD, fill:'none', stroke:'#7C5CFC', 'stroke-width':2, opacity:0.9}));
-
-  cacheTendencia.forEach((r,i)=>{
-    const x=xFor(i), y=yFor(Number(r.productividad_promedio));
-    const glow = el('circle',{cx:x, cy:y, r:7, fill:'#7C5CFC', opacity:0.15});
-    chart.appendChild(glow);
-    const dot = el('circle',{cx:x, cy:y, r:3, fill:'var(--bg-deep)', stroke:'#7C5CFC', 'stroke-width':2});
-    const title = el('title',{}); title.textContent = `${r.fecha}: ${r.productividad_promedio}/h (${r.total_pedidos} pedidos, ${r.n_responsables} personas)`;
-    dot.appendChild(title);
-    chart.appendChild(dot);
-    const label = el('text',{x, y:H-8, class:'axis-label','text-anchor':'middle'});
-    label.textContent = fmtFechaDM(r.fecha);
-    chart.appendChild(label);
+    pts.forEach(p=> chart.appendChild(el('circle',{cx:p.x, cy:p.y, r:n>40?2.5:4, fill:color, stroke:'#131320', 'stroke-width':n>40?1:2})));
   });
 
-  cacheTendencia.slice().reverse().forEach(r=>{
-    const tr = document.createElement('tr');
-    const fechaFmt = fmtFechaLargaAnio(r.fecha);
-    tr.innerHTML = `<td class="placa">${fechaFmt}</td><td class="num">${r.total_pedidos}</td><td class="num">${r.n_responsables}</td><td class="num" style="color:var(--positive)">${Number(r.productividad_promedio).toFixed(1)}/h</td>`;
-    body.appendChild(tr);
-  });
+  // Tooltip: se activa en cualquier punto del gráfico, no solo sobre el marcador.
+  chart.onmousemove = (e)=>{
+    const caja = chart.getBoundingClientRect();
+    const x = (e.clientX - caja.left) / caja.width * W;
+    const i = n>1 ? Math.min(n-1, Math.max(0, Math.round((x-padL)/(plotW/(n-1))))) : 0;
+    const c = claves[i];
+    guia.setAttribute('x1', xFor(i)); guia.setAttribute('x2', xFor(i)); guia.setAttribute('visibility','visible');
+    tip.innerHTML = `<div>${mes ? fmtFechaLargaAnio(c) : capitalizar(fmtMes(c))}</div>` + series.map(s=>{
+      const p = s.puntos[c];
+      return `<div class="fila"><span class="legend-dot" style="background:${COLOR_PROCESO[s.proceso]}"></span>${PROCESOS[s.proceso].label}: ${p ? `${p.prom.toFixed(1)}/h · ${p.pedidos.toLocaleString('es-PE')} ped.` : 'sin data'}</div>`;
+    }).join('');
+    tip.style.display = 'block';
+    const izq = xFor(i)/W*caja.width;
+    tip.style.left = (izq + 12 + tip.offsetWidth > caja.width ? Math.max(0, izq - 12 - tip.offsetWidth) : izq + 12) + 'px';
+  };
+  chart.onmouseleave = ()=>{ tip.style.display='none'; guia.setAttribute('visibility','hidden'); };
+
+  // --- Tabla (lo más reciente primero) ---
+  const nombreClave = c => mes ? fmtFechaLargaAnio(c) : capitalizar(fmtMes(c));
+  if(comparar){
+    head.innerHTML = `<tr><th>${mes?'Fecha':'Mes'}</th>${series.map(s=>`<th style="text-align:right">${PROCESOS[s.proceso].label}</th>`).join('')}</tr>`;
+    body.innerHTML = claves.slice().reverse().map(c=>`<tr><td class="placa">${nombreClave(c)}</td>${series.map(s=>`<td class="num">${s.puntos[c] ? s.puntos[c].prom.toFixed(1)+'/h' : '—'}</td>`).join('')}</tr>`).join('');
+  } else {
+    const s = series[0];
+    head.innerHTML = `<tr><th>${mes?'Fecha':'Mes'}</th><th style="text-align:right">Pedidos</th><th style="text-align:right">${mes?'Responsables activos':'Responsables por día'}</th><th style="text-align:right">Productividad promedio</th></tr>`;
+    body.innerHTML = s.claves.slice().reverse().map(c=>{
+      const p = s.puntos[c];
+      return `<tr><td class="placa">${nombreClave(c)}</td><td class="num">${p.pedidos.toLocaleString('es-PE')}</td><td class="num">${mes ? p.personas : p.personas.toFixed(1)}</td><td class="num" style="color:var(--positive)">${p.prom.toFixed(1)}/h</td></tr>`;
+    }).join('');
+  }
 }
 
 // ============================================================
@@ -2131,6 +2293,8 @@ async function renderEstimadorLabel(){
   document.getElementById('calcSub').textContent = 'ingresa una cantidad de pedidos';
 }
 
+const cacheEstimador = {};
+
 async function calcularTiempo(){
   const proceso = document.getElementById('estimadorProceso').value;
   const pedidos = parseInt(document.getElementById('calcPedidos').value);
@@ -2140,11 +2304,11 @@ async function calcularTiempo(){
   const subEl = document.getElementById('calcSub');
   if(!pedidos || pedidos<=0){ resultEl.textContent='—'; subEl.textContent='ingresa una cantidad válida'; return; }
 
-  let historico = cacheHistoricoPorProceso[proceso];
+  let historico = cacheEstimador[proceso];
   if(!historico || historico.length===0){
     const { data, error } = await supa.rpc('productividad_historica', { p_proceso: proceso, p_umbral_min: 3, p_minimo: CONFIG.minimos[proceso]||0, p_flotas_excluidas: flotasExcluidasParam() });
     historico = error ? [] : (data||[]);
-    cacheHistoricoPorProceso[proceso] = historico.map(r=>({...r, proceso}));
+    cacheEstimador[proceso] = historico;
   }
   if(historico.length===0){ resultEl.textContent='—'; subEl.textContent='sin data histórica para este proceso todavía'; return; }
 
